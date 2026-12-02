@@ -76,6 +76,17 @@ function meanOf(xs: readonly bigint[]): bigint {
   return sum / BigInt(xs.length);
 }
 
+/**
+ * The smallest of several bigints. A buy is capped three ways at once — by
+ * the sleeve's slice, by the weight room left under the 50% cap, and by the
+ * cash on hand — and the binding one is whichever of the three is smallest.
+ */
+function minBig(...xs: bigint[]): bigint {
+  let m = xs[0]!;
+  for (const x of xs) if (x < m) m = x;
+  return m;
+}
+
 /** How much of `symbol` the bot may still buy before the 50% weight cap. */
 function weightRoom(state: BarsState, symbol: string): bigint {
   const heldQty = state.positions.get(symbol)?.qty ?? 0n;
@@ -138,7 +149,7 @@ await runBars({
             orders.push({ side: 'sell', symbol, qty: book.core.qty, max_slippage_bps: MAX_SLIPPAGE_BPS, client_id: `C-sell-${symbol}-${seq}` });
           }
         } else if (close > maxOf(window)) {
-          const size = [CORE_SLICE, weightRoom(state, symbol), state.cash].reduce((a, b) => (a < b ? a : b));
+          const size = minBig(CORE_SLICE, weightRoom(state, symbol), state.cash);
           if (size >= BigInt(state.hello.fees.min_notional_quote_units)) {
             orders.push({ side: 'buy', symbol, notional_quote_units: size, max_slippage_bps: MAX_SLIPPAGE_BPS, client_id: `C-buy-${symbol}-${seq}` });
           }
@@ -155,7 +166,7 @@ await runBars({
             orders.push({ side: 'sell', symbol, qty: book.scalp.qty, max_slippage_bps: MAX_SLIPPAGE_BPS, client_id: `S-sell-${symbol}-${seq}` });
           }
         } else if (close * BPS <= mean * (BPS - SCALP_DIP_BPS)) {
-          const size = [SCALP_SLICE, weightRoom(state, symbol), state.cash].reduce((a, b) => (a < b ? a : b));
+          const size = minBig(SCALP_SLICE, weightRoom(state, symbol), state.cash);
           if (size >= BigInt(state.hello.fees.min_notional_quote_units)) {
             orders.push({ side: 'buy', symbol, notional_quote_units: size, max_slippage_bps: MAX_SLIPPAGE_BPS, client_id: `S-buy-${symbol}-${seq}` });
           }
